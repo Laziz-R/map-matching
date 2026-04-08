@@ -15,12 +15,11 @@ import java.io.File;
 public class GraphHopperConfig {
 
     @Bean
-    public GraphHopper graphHopper() {
+    public GraphHopper graphHopper(GraphHopperProperties props) {
         GraphHopper hopper = new GraphHopper();
 
-        String dataDir = new File("data/").getAbsolutePath();
-        hopper.setOSMFile(dataDir + "/map.osm.pbf");
-        hopper.setGraphHopperLocation(dataDir + "/graphhopper");
+        hopper.setOSMFile(props.getDir() + "/map.osm.pbf");
+        hopper.setGraphHopperLocation(props.getDir() + "/graphhopper");
 
         hopper.setEncodedValuesString("car_access,car_average_speed");
         hopper.getLMPreparationHandler().setLMProfiles(new LMProfile("car"));
