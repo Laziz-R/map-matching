@@ -1,0 +1,11 @@
+server:
+  port: 8080
+
+map-matching:
+  graph-hopper:
+    profile: car
+    gps-accuracy: 25
+    transition-probability-beta: 4.0
+    measurement-error-sigma: 15
+    max-visited-nodes: 3000
+    heading-penalty: 120
