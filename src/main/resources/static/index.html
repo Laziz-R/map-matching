@@ -9,18 +9,41 @@
     </style>
 </head>
 <body>
+
 <div class="controls">
-    <input type="file" id="kmlInput" accept=".kml" />
-    <span id="status">Upload a KML file to begin</span>
+    <input type="file" id="kmlInput" accept=".json" />
+    <span id="status">Upload a JSON KML file</span>
 </div>
+
 <div id="map"></div>
 
 <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
-<script src="https://unpkg.com/@mapbox/leaflet-omnivore@0.3.4/leaflet-omnivore.min.js"></script>
 
 <script>
-    const map = L.map('map').setView([41.3111, 69.2797], 12); // Centered on Tashkent
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+    const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap'
+    });
+
+    const google = L.tileLayer("https://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}", {
+        subdomains: ["mt0", "mt1", "mt2", "mt3"],
+        maxZoom: 19,
+        attribution: '© Google hybrid'
+    });
+
+    const map = L.map('map', {
+        center: [41.3111, 69.2797],
+        zoom: 12,
+        layers: [osm]
+    });
+
+    // Layer switcher
+    const baseMaps = {
+        "OpenStreetMap": osm,
+        "Google Hybrid": google
+    };
+
+    L.control.layers(baseMaps).addTo(map);
 
     let rawLayer, snappedLayer;
 
@@ -29,61 +52,102 @@
         const reader = new FileReader();
 
         reader.onload = function(event) {
-            const kmlText = event.target.result;
-            const parser = new DOMParser();
-            const kmlDom = parser.parseFromString(kmlText, "text/xml");
+            try {
+                const json = JSON.parse(event.target.result);
 
-            // XPath to find 'coord' tags anywhere in the XML, ignoring namespaces
-            const xpath = "//*[local-name()='coord']";
-            const result = kmlDom.evaluate(xpath, kmlDom, null, XPathResult.ANY_TYPE, null);
+                // 🔴 draw raw
+                const rawPoints = extractPoints(json);
+                drawRaw(rawPoints);
 
-            let pointsForBackend = [];
-            let node = result.iterateNext();
+                // 🚀 send AS-IS
+                sendToBackend(json);
 
-            while (node) {
-                // node.textContent is "67.2764 37.2351 293" (lon lat alt)
-                const parts = node.textContent.trim().split(/\s+/);
-                if (parts.length >= 2) {
-                    const lon = parseFloat(parts[0]);
-                    const lat = parseFloat(parts[1]);
-                    // Format for Leaflet and your Java Controller
-                    pointsForBackend.push([lat, lon]);
-                }
-                node = result.iterateNext();
-            }
-
-            if (pointsForBackend.length > 0) {
-                drawRawPath(pointsForBackend); // Show red line
-                sendToBackend(pointsForBackend); // Request snapped blue line
-            } else {
-                alert("No GPS points found in this KML format.");
+            } catch (err) {
+                alert("Invalid JSON file!");
+                console.error(err);
             }
         };
 
         reader.readAsText(file);
     });
 
-    function drawRawPath(points) {
+    // -----------------------------
+    // Extract points from JSON KML
+    // -----------------------------
+    function extractPoints(data) {
+        let points = [];
+
+        const placemarks = data?.kmlFolder?.kmlPlacemarkList || [];
+
+        placemarks.forEach(pm => {
+            const coords = pm?.kmlTrack?.kmlCoordList || [];
+
+            coords.forEach(coord => {
+                const parts = coord.trim().split(" ");
+
+                const lon = parseFloat(parts[0]);
+                const lat = parseFloat(parts[1]);
+
+                points.push([lat, lon]); // Leaflet format
+            });
+        });
+
+        return points;
+    }
+
+    // -----------------------------
+    // Send to backend
+    // -----------------------------
+    function sendToBackend(jsonData) {
+        document.getElementById('status').innerText = "Matching path...";
+
+        fetch('/snap-kml', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(jsonData)
+        })
+            .then(res => res.json())
+            .then(response => {
+                const snappedPoints = extractPoints(response);
+
+                drawSnapped(snappedPoints);
+
+                document.getElementById('status').innerText = "Matching complete!";
+            })
+            .catch(err => {
+                console.error(err);
+                document.getElementById('status').innerText = "Error!";
+            });
+    }
+
+    // -----------------------------
+    // Draw raw (RED)
+    // -----------------------------
+    function drawRaw(points) {
         if (rawLayer) map.removeLayer(rawLayer);
-        rawLayer = L.polyline(points, {color: 'red', weight: 3, opacity: 0.5}).addTo(map);
+
+        rawLayer = L.polyline(points, {
+            color: 'red',
+            weight: 3,
+            opacity: 0.5
+        }).addTo(map);
+
         map.fitBounds(rawLayer.getBounds());
     }
 
-    function sendToBackend(points) {
-        document.getElementById('status').innerText = "Matching path...";
+    // -----------------------------
+    // Draw matched (BLUE)
+    // -----------------------------
+    function drawSnapped(points) {
+        if (snappedLayer) map.removeLayer(snappedLayer);
 
-        fetch('/snap', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(points)
-        })
-            .then(res => res.json())
-            .then(snappedPoints => {
-                if (snappedLayer) map.removeLayer(snappedLayer);
-                snappedLayer = L.polyline(snappedPoints, {color: 'blue', weight: 4}).addTo(map);
-                document.getElementById('status').innerText = "Matching complete!";
-            });
+        snappedLayer = L.polyline(points, {
+            color: 'blue',
+            weight: 4
+        }).addTo(map);
     }
+
 </script>
+
 </body>
 </html>
