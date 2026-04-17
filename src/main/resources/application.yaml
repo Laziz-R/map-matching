@@ -3,9 +3,10 @@ server:
 
 map-matching:
   graph-hopper:
+    dir: data
     profile: car
     gps-accuracy: 25
-    transition-probability-beta: 4.0
-    measurement-error-sigma: 15
-    max-visited-nodes: 3000
-    heading-penalty: 120
+    transition-probability-beta: 0.3
+    measurement-error-sigma: 18
+    max-visited-nodes: 1000
+    heading-penalty: 60

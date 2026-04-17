@@ -21,28 +21,29 @@ public class GraphHopperConfig {
         hopper.setOSMFile(props.getDir() + "/map.osm.pbf");
         hopper.setGraphHopperLocation(props.getDir() + "/graphhopper");
 
-        hopper.setEncodedValuesString("car_access,car_average_speed");
+        // Stable encoded values that don't cause crashes
+        hopper.setEncodedValuesString("car_access,car_average_speed,road_access");
         hopper.getLMPreparationHandler().setLMProfiles(new LMProfile("car"));
-        hopper.setProfiles(
-                new Profile("car")
-                        .setCustomModel(GHUtility.loadCustomModelFromJar("car.json"))
-        );
+
+        Profile carProfile = new Profile("car")
+                .setCustomModel(GHUtility.loadCustomModelFromJar("car.json"));
+
+        hopper.setProfiles(carProfile);
 
         hopper.importOrLoad();
         return hopper;
-    }
-
+        }
     @Bean
     public MapMatching mapMatching(GraphHopper graphHopper, GraphHopperProperties props) {
         PMap hints = new PMap()
                 .putObject("profile", props.getProfile())
-                .putObject("gps_accuracy", props.getGpsAccuracy())
-                .putObject("transition_probability_beta", props.getTransitionProbabilityBeta())
-                .putObject("measurement_error_sigma", props.getMeasurementErrorSigma())
-                .putObject("max_visited_nodes", props.getMaxVisitedNodes())
-                .putObject("heading_penalty", props.getHeadingPenalty());
+                .putObject("max_visited_nodes", props.getMaxVisitedNodes());
 
-        return MapMatching.fromGraphHopper(graphHopper, hints);
+        MapMatching mapMatching = MapMatching.fromGraphHopper(graphHopper, hints);
+        mapMatching.setMeasurementErrorSigma(props.getMeasurementErrorSigma());
+        mapMatching.setTransitionProbabilityBeta(props.getTransitionProbabilityBeta());
+        
+        return mapMatching;
     }
 
 }

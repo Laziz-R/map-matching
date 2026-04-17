@@ -10,9 +10,9 @@ public class GraphHopperProperties {
     private String dir = "data";
     private String profile = "car";
     private double gpsAccuracy = 25;
-    private double transitionProbabilityBeta = 4.0;
-    private double measurementErrorSigma = 15;
-    private int maxVisitedNodes = 3000;
+    private double transitionProbabilityBeta = 6.0;
+    private double measurementErrorSigma = 10;
+    private int maxVisitedNodes = 1000;
     private int headingPenalty = 120;
 
     public String getDir() {

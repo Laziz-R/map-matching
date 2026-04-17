@@ -8,6 +8,8 @@ public interface MapMatchingService {
 
     List<double[]> match(List<double[]> points);
 
+    List<double[]> match(List<double[]> points, List<Double> headings);
+
     KMLObjectTrack match(KMLObjectTrack kmlData);
 
 }
